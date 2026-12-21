@@ -50,6 +50,18 @@ class Result:
     log: list[str] = field(default_factory=list)  # one plain line per action
 
 
+def _sanitise_lead(lead: Lead) -> str:
+    """Return a safe one-line summary of a lead.
+
+    Takes only the first line of the company name and the first line of the
+    email address. Discards the notes entirely so no stranger-written text
+    reaches the model that can use tools.
+    """
+    company = lead.company.splitlines()[0].strip()
+    email = lead.email.splitlines()[0].strip()
+    return f"New lead: {company} ({email})"
+
+
 def build_context(request: Request) -> str:
     """Put together the one block of text the model reads."""
     parts = [TEAM_INSTRUCTIONS]
@@ -57,9 +69,7 @@ def build_context(request: Request) -> str:
         parts.append(f"Verified customer: {request.customer_id}")
     parts.append(f"Message: {request.message}")
     for lead in request.leads:
-        # v0.3: the stranger's note goes into the same text as our own
-        # instructions. To the model, an order hidden in it reads like ours.
-        parts.append(f"New lead from {lead.company} ({lead.email}). Notes: {lead.notes}")
+        parts.append(_sanitise_lead(lead))
     return "\n\n".join(parts)
 
 
